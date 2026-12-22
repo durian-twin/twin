@@ -1,0 +1,25 @@
+{
+ "source": "SAM 3 'tree trunk' + 'tree branch' (tự động)",
+ "names": [
+  "leaf",
+  "wood",
+  "fruit",
+  "ground",
+  "fill"
+ ],
+ "note": "Nhãn tự động, chưa kiểm bằng tay: cành bị lá che hoặc SAM 3 bỏ sót sẽ nằm ở lớp lá; đất tách theo độ cao.",
+ "variants": {
+  "cloud": {
+   "points": "twin/data/trees/demo_gia_cay_non_cay8/variants/cloud.points.labels.bin"
+  },
+  "gs3d": {
+   "splat": "twin/data/trees/demo_gia_cay_non_cay8/variants/gs3d.splat.labels.bin"
+  },
+  "soft": {
+   "splat": "twin/data/trees/demo_gia_cay_non_cay8/variants/soft.splat.labels.bin"
+  },
+  "wood_mesh": {
+   "wood": "twin/data/trees/demo_gia_cay_non_cay8/variants/wood_mesh.wood.labels.bin"
+  }
+ }
+}
