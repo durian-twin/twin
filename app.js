@@ -511,7 +511,16 @@ async function loadVariantObject(v) {
   const holder = new THREE.Group(); holder.add(obj);
   if (v.matrix) { holder.matrixAutoUpdate = false; holder.matrix.fromArray(v.matrix); }
   holder.updateMatrixWorld(true);
-  return holder;
+  if (!v.overlay?.length) return holder;
+  // bản dựng ghép: thêm lớp phủ (vd. 3DGS + 8 quả mẫu của thí nghiệm 140), mỗi lớp giữ ma trận căn riêng
+  const root = new THREE.Group(); root.add(holder);
+  for (const ov of v.overlay) {
+    const sub = await loadVariantObject({ ...ov, overlay: null });
+    if (ov.layer === "fruit") sub.traverse((o) => { if (o.isMesh) o.name = "fruit_" + (o.name || ""); });   // splitLayers xếp cả lưới vào lớp Quả 3D
+    root.add(sub);
+  }
+  root.updateMatrixWorld(true);
+  return root;
 }
 function geoLabel(objWorld, x, y, z, spheres, tmp) {
   tmp.set(x, y, z).applyMatrix4(objWorld);
