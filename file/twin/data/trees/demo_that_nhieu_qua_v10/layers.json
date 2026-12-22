@@ -1,16 +1,1 @@
-{
- "source": "bản dựng thêm: quả theo mặt nạ SAM 3 từng khung (gs_labels), đất theo độ cao; chưa có nhãn thân/lá",
- "names": [
-  "leaf",
-  "wood",
-  "fruit",
-  "ground",
-  "fill"
- ],
- "note": "Nhãn tự động, chưa kiểm bằng tay; chưa tách thân/cành khỏi lá.",
- "variants": {
-  "gs_v10": {
-   "splat": "twin/data/trees/demo_that_nhieu_qua_v10/variants/gs_v10.splat.labels.bin"
-  }
- }
-}
+{"source": "bản dựng thêm: quả theo mặt nạ SAM 3 từng khung (gs_labels), đất theo độ cao; chưa có nhãn thân/lá", "names": ["leaf", "wood", "fruit", "ground", "fill"], "note": "Nhãn tự động, chưa kiểm bằng tay; chưa tách thân/cành khỏi lá.", "variants": {"gs_v10": {"splat": "twin/data/trees/demo_that_nhieu_qua_v10/variants/gs_v10.splat.labels.bin"}, "gs_qua140": {"splat": "twin/data/trees/demo_that_nhieu_qua_v10/variants/gs_v10.splat.labels.bin"}}}

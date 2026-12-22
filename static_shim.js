@@ -1,5 +1,6 @@
 // Thay phần máy chủ của Durian Twin bằng tệp tĩnh: /api/trees, /api/trees/<id>, /file/... đều đọc từ thư mục này.
 // Tệp lớn lưu dạng .gz (data/gz.json liệt kê), giải nén ngay trong trình duyệt. Bản này chỉ xem: không có tải video, không có GPU.
+window.TWIN_PUBLIC = true;   // app.js: chỉ hiện khoảng ước lượng số quả ở thanh bên phải, không hiện số đếm ở chỗ khác
 (() => {
   const BASE = new URL("./", document.baseURI).pathname;
   const orig = window.fetch.bind(window);
@@ -43,7 +44,7 @@
   addEventListener("DOMContentLoaded", () => {
     const note = document.createElement("div");
     note.id = "pubNote";
-    note.innerHTML = "<b>Bản xem mẫu (trang tĩnh).</b> Cây thật và cây giả lập dựng sẵn từ video, chỉ để xem. Số quả là số máy đếm, không phải đếm tay (trừ ghi chú). " +
+    note.innerHTML = "<b>Bản xem mẫu (trang tĩnh).</b> Cây thật và cây giả lập dựng sẵn từ video, chỉ để xem. Số quả là khoảng máy ước lượng, chưa kiểm tay. " +
       "Không nhận video mới. <a href=\"../\">Trang demo</a>";
     document.body.appendChild(note);
   });

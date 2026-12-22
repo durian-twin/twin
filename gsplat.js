@@ -17,6 +17,7 @@ const VERT = `precision highp float; precision highp int; precision highp sample
     int layer = int(d0.w + 0.5);
     gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
     if ((uShow & (1 << layer)) == 0) return;
+    if (d3.a < 0.02) return;   // đốm gần như trong suốt: bỏ, đỡ tô điểm ảnh (lag)
     vec4 world = modelMatrix * vec4(d0.xyz, 1.0);
     vec4 cam = viewMatrix * world;
     bool persp = projectionMatrix[3][3] < 0.5;
@@ -34,7 +35,7 @@ const VERT = `precision highp float; precision highp int; precision highp sample
     float mid = 0.5 * (a + d), rad = length(vec2(0.5 * (a - d), b));
     float l1 = mid + rad, l2 = max(mid - rad, 0.1);
     vec2 e = abs(b) > 1e-6 ? normalize(vec2(b, l1 - a)) : (a >= d ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
-    vec2 major = min(sqrt(2.0 * l1), 512.0) * e, minor = min(sqrt(2.0 * l2), 512.0) * vec2(e.y, -e.x);
+    vec2 major = min(sqrt(2.0 * l1), 256.0) * e, minor = min(sqrt(2.0 * l2), 256.0) * vec2(e.y, -e.x);
     vec2 px = position.x * major + position.y * minor;
     clip.xy += px * 2.0 / uViewport * clip.w;
     gl_Position = clip;
@@ -49,7 +50,7 @@ const VERT = `precision highp float; precision highp int; precision highp sample
 const FRAG = `precision highp float; varying vec4 vC; varying vec2 vP;
   void main(){ float r2 = dot(vP, vP); if (r2 > 4.0) discard; float a = vC.a * exp(-r2); if (a < 0.006) discard; gl_FragColor = vec4(vC.rgb * a, a); }`;
 
-export function makeGSplat(buf, labels) {
+export function makeGSplat(buf, labels, onStale) {
   const n = Math.floor(buf.byteLength / 32), f = new Float32Array(buf), u = new Uint8Array(buf);
   const rows = Math.ceil((n * 4) / TW), data = new Float32Array(TW * rows * 4), pos = new Float32Array(n * 3);
   const counts = [0, 0, 0, 0, 0], q = new THREE.Quaternion(), R = new THREE.Matrix4();
@@ -86,6 +87,9 @@ export function makeGSplat(buf, labels) {
   // sắp xếp xa→gần (đếm phân phối 16 bit) mỗi khi camera đổi hướng nhìn
   const depth = new Float32Array(n), key = new Uint16Array(n), hist = new Uint32Array(65536), last = new Float32Array(4).fill(NaN);
   const MV = new THREE.Matrix4();
+  // Đang xoay/bay: sắp lại tối đa ~15 lần/giây (sắp 300k đốm trên luồng chính tốn vài ms mỗi lần, làm giật khi kéo);
+  // lượt bị bỏ qua hẹn onStale() để khung tĩnh cuối cùng vẫn được sắp đúng.
+  let lastSort = 0, staleTimer = 0;
   // gọi TRƯỚC renderer.render (để thứ tự mới được nạp lên GPU ngay trong khung này); w, h = pixel thật của khung nhìn
   mesh.userData.prepare = (camera, w, h) => {
     mat.uniforms.uViewport.value.set(w, h);
@@ -93,6 +97,13 @@ export function makeGSplat(buf, labels) {
     MV.multiplyMatrices(camera.matrixWorldInverse, mesh.matrixWorld);
     const e = MV.elements, now = [e[2], e[6], e[10], e[14]];
     if (now.every((v, k) => Math.abs(v - last[k]) < (k === 3 ? 0.03 : 0.015))) return;
+    const t = performance.now();
+    const big = now.some((v, k) => Math.abs(v - last[k]) > (k === 3 ? 0.5 : 0.25)) || Number.isNaN(last[0]);
+    if (!big && t - lastSort < 66) {
+      if (onStale && !staleTimer) staleTimer = setTimeout(() => { staleTimer = 0; onStale(); }, 80);
+      return;
+    }
+    lastSort = t;
     last.set(now);
     let lo = Infinity, hi = -Infinity;
     for (let i = 0; i < n; i++) { const d = now[0] * pos[i * 3] + now[1] * pos[i * 3 + 1] + now[2] * pos[i * 3 + 2] + now[3]; depth[i] = d; if (d < lo) lo = d; if (d > hi) hi = d; }

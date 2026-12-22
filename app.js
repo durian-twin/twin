@@ -19,6 +19,8 @@ const store = {
   set(k, v) { try { localStorage.setItem("twin." + k, JSON.stringify(v)); } catch { /* bỏ qua */ } },
 };
 const stem = (n) => String(n || "").replace(/\.[^.]+$/, "");
+// Bản công khai (trang tĩnh; static_shim.js đặt cờ): chỉ hiện KHOẢNG ước lượng số quả ở thanh bên phải (người dùng 23/12)
+const PUB = !!window.TWIN_PUBLIC;
 const srgb2lin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
 
 const LAYERS = [
@@ -330,6 +332,9 @@ function snapView(v, dir) {
 
 /* ================================================================== vòng vẽ */
 let fpsN = 0, fpsT = performance.now(), lastPlay = 0;
+// Độ phân giải động (đỡ lag): đang xoay/bay thì vẽ ở 1 điểm ảnh/px CSS, dừng 0,25 s thì vẽ lại nét (tối đa 2).
+const PR_HI = Math.min(devicePixelRatio || 1, 2), PR_LO = Math.min(PR_HI, 1); let lastMove = -1e9;
+function setPR(pr) { if (renderer.getPixelRatio() !== pr) { renderer.setPixelRatio(pr); cssSize.w = 0; dirty = true; } }
 const cssSize = { w: 0, h: 0 };
 new ResizeObserver(() => redraw()).observe($("#viewports"));
 function tick(now) {
@@ -343,6 +348,7 @@ function tick(now) {
   if (S.layout === "3" && syncLinked()) ch = true;
   if (S.playing && now - lastPlay > 125) { lastPlay = now; setFrame((S.frame + 1) % (S.frames?.frames.length || 1)); }
   if (now - fpsT > 1000) { $("#stFps").textContent = `${fpsN} fps`; fpsN = 0; fpsT = now; }
+  if (ch) { lastMove = now; setPR(PR_LO); } else if (now - lastMove > 250) setPR(PR_HI);
   if (!(ch || dirty)) return;
   dirty = false; render(); fpsN++;
 }
@@ -417,7 +423,7 @@ async function loadTrees(selectId) {
   S.trees = await api("/api/trees");
   S.branchSets = await api("/api/branches").catch(() => []);
   $("#empty").hidden = S.trees.length > 0;
-  $("#treeSel").innerHTML = S.trees.map((t) => `<option value="${esc(t.id)}">${esc(t.name)} · ${t.n_fruits} quả</option>`).join("");
+  $("#treeSel").innerHTML = S.trees.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}${PUB ? "" : ` · ${t.n_fruits} quả`}</option>`).join("");
   if (!S.trees.length) { $("#loading").hidden = true; return; }
   const [hid, hf] = location.hash.slice(1).split(":");
   const want = selectId || hid || S.tree || S.trees[0].id;
@@ -443,7 +449,7 @@ async function loadTwin(id) {
   const qf = qs.get("f"); const fi = qf != null ? frameIndex(qf) : -1;
   setFrame(fi >= 0 ? fi : firstCropFrame() ?? Math.floor((frames?.frames.length || 1) / 2), false);
   for (const v of views) { if (v.type === "persp" || v.type === "mask") fitPersp(v, false); else if (v.camera.isOrthographicCamera) placeOrtho(v); }
-  log(`Mở cây ${tw.name}: ${tw.fruits?.length || 0} quả, ${frames ? frames.frames.length + " khung có tư thế" : "chưa có tư thế camera"}, nhãn lớp: ${lm ? lm.source : "chưa có (tách theo hình học)"}`);
+  log(`Mở cây ${tw.name}: ${PUB ? "" : `${tw.fruits?.length || 0} quả, `}${frames ? frames.frames.length + " khung có tư thế" : "chưa có tư thế camera"}, nhãn lớp: ${lm ? lm.source : "chưa có (tách theo hình học)"}`);
   renderTopbar(); renderOutliner(); renderProps();
   fetch(file(`${base}/${id}_twin.blend`), { method: "HEAD" }).then((r) => { $("#blendBtn").hidden = !r.ok; }).catch(() => { $("#blendBtn").hidden = true; });
   await showVariant(S.variant);
@@ -488,7 +494,7 @@ async function loadVariantObject(v) {
     });
   } else if (v.kind === "gsplat") {
     const buf = await (await fetch(file(v.path))).arrayBuffer();
-    const { mesh, counts, n } = makeGSplat(buf, (await loadLabels(v.id))?.splat);
+    const { mesh, counts, n } = makeGSplat(buf, (await loadLabels(v.id))?.splat, redraw);
     const stats = { labeled: !!S.layersMeta?.variants?.[v.id], unit: "splat" }; LK.forEach((k, i) => (stats[k] = counts[i] || 0));
     mesh.name = "gsplat"; Object.assign(mesh.userData, { layer: "multi", kind: "gsplat", mat0: mesh.material, hasColor: true });
     obj = mesh; obj.userData.presetStats = stats; log(`${v.name}: ${fmtK(n)} splat`);
@@ -829,6 +835,15 @@ function clearSelection() {
 }
 function focusFruit(idx, view) {
   const f = S.twin.fruits.find((x) => x.idx === idx); const v = view?.type === "persp" || view?.type === "mask" ? view : mainView(); if (!f || !v) return;
+  // f.view (bản công khai tính sẵn, scripts/twin_static_build.py): chọn trong các camera THẬT thấy quả, góc ít bị lá/splat che nhất,
+  // đứng gần hơn vật chắn gần nhất; target = tâm các splat quả quanh f.center (khớp hình 3DGS)
+  if (f.view?.pos && f.view?.target) {
+    const t = new THREE.Vector3(...f.view.target), p = new THREE.Vector3(...f.view.pos), d = p.clone().sub(t); const dv = d.length();
+    const r = v.body.getBoundingClientRect(), tv = Math.tan(THREE.MathUtils.degToRad(v.camera.fov) / 2), th = Math.min(tv, tv * r.width / Math.max(1, r.height));
+    const dm = fruitDims(f); const want = Math.max(0.35, (Math.max(dm.l, dm.w) * 2 * 3.2) / (2 * th));
+    flyTo(v, t, t.clone().add(d.normalize().multiplyScalar(Math.min(dv, want))));   // không lùi quá điểm đã tính (xa hơn là vào lá)
+    return;
+  }
   const tgt = new THREE.Vector3(...f.center); let dir = v.camera.position.clone().sub(v.controls.target).normalize();
   // bay theo hướng của camera THẬT đã chụp ảnh cận quả này: camera đó thấy quả không bị che, nên lá phía trước không chắn tầm nhìn
   const fr = S.frames?.frames?.[frameIndex(f.crops?.[0]?.frame)];
@@ -882,7 +897,7 @@ function renderOutliner() {
   const tw = S.twin; if (!tw) { $("#outliner").innerHTML = ""; return; }
   const q = ($("#olFilter").value || "").toLowerCase(); const m = (s) => !q || String(s).toLowerCase().includes(q);
   const vs = variantList(); const st = variantCache.get(S.variant)?.userData.stats;
-  let h = `<div class="ol">` + olRow({ icon: ICON.tree, name: `<b>${esc(tw.name)}</b>`, meta: `${tw.fruits?.length || 0} quả` });
+  let h = `<div class="ol">` + olRow({ icon: ICON.tree, name: `<b>${esc(tw.name)}</b>`, meta: PUB ? "" : `${tw.fruits?.length || 0} quả` });
   h += olRow({ depth: 1, tw: "variants", icon: ICON.variant, name: "Bản dựng", meta: vs.length });
   if (S.olOpen.variants) for (const v of vs) if (m(v.name)) h += olRow({ depth: 2, radio: v.id === S.variant, icon: "", name: esc(v.name), meta: v.size_mb ? `${num(v.size_mb, 0)} MB` : "", cls: v.id === S.variant ? "active" : "", data: `data-variant="${esc(v.id)}"`, extra: v.generated ? `<span class="badge ai">AI</span>` : "" });
   h += olRow({ depth: 1, tw: "layers", icon: ICON.layers, name: "Lớp", meta: st ? (st.labeled ? "nhãn tự động" : "hình học") : "" });
@@ -895,7 +910,7 @@ function renderOutliner() {
     if (st && !st.labeled) h += `<div class="ol-note">Bản dựng này chưa có nhãn thân/lá: chỉ tách quả (quanh tâm quả) và đất (độ cao); phần còn lại xếp vào Lá.</div>`;
   }
   const fr = visibleFruitsAll();
-  h += olRow({ depth: 1, tw: "fruits", icon: ICON.fruit, name: "Quả", meta: `${fr.length}${S.sel.size ? ` · chọn ${S.sel.size}` : ""}` });
+  h += olRow({ depth: 1, tw: "fruits", icon: ICON.fruit, name: "Quả", meta: PUB ? (S.sel.size ? `chọn ${S.sel.size}` : "") : `${fr.length}${S.sel.size ? ` · chọn ${S.sel.size}` : ""}` });
   if (S.olOpen.fruits) for (const f of fr) {
     if (!m(f.label)) continue;
     const hid = S.hiddenFruits.has(f.idx);
@@ -962,6 +977,12 @@ function propsTree(tw) {
   const colored = fr.filter((f) => f.color && f.color.hue_deg != null);
   const hue = colored.length ? (Math.atan2(colored.reduce((a, f) => a + Math.sin(f.color.hue_deg * Math.PI / 180), 0), colored.reduce((a, f) => a + Math.cos(f.color.hue_deg * Math.PI / 180), 0)) * 180) / Math.PI : null;
   const conf = fr.filter((f) => f.confidence === "cao").length;
+  // khoảng số quả: cận trên = số máy đếm được (máy thường đếm thừa; người dùng 23/12),
+  // cận dưới = bỏ các quả tin cậy thấp (cấu hình 22/12 đã lọc ≥3 góc nhìn nên estimate_low thường = visible)
+  const lowConf = fr.filter((f) => f.confidence === "thấp").length;
+  const hiN = fs.visible ?? fr.length, loN = Math.max(0, Math.min(fs.estimate_low ?? hiN, hiN - lowConf));
+  const fsNote = "Khoảng = số máy đếm được trừ các quả tin cậy thấp → số máy đếm được (máy thường đếm thừa nên lấy số đếm làm cận trên; quả bị lá che kín vẫn có thể sót). " +
+    String(fs.note || "").replace(/^Khoảng ước lượng[^.]*\.\s*/, "");
   const bs = (S.branchSets || []).filter((s) => s.tree_ids?.includes(tw.id));
   const branchGrp = grp("t-branch", "Cành từ thân", (bs.length ? bs.map((s) => `<div class="big">
       ${big("Số cành", s.ready ? (s.counts.low === s.counts.likely ? s.counts.low : `${s.counts.low}–${s.counts.likely}`) : "—", "", s.ready ? `${s.counts.confirmed} chắc · ${s.counts.probable} khá chắc` : "chưa đánh dấu thân")}
@@ -976,12 +997,12 @@ function propsTree(tw) {
       ${pr("Cung quay đã phủ", num(c.arc_deg, 0), "° / 360°")}<div class="meter"><i style="width:${Math.min(100, (c.arc_deg || 0) / 3.6)}%"></i></div>
       <div class="note">${esc(t.note || "")}</div>`)
     + branchGrp + grp("t-fruit", "Quả", `<div class="big">
-      ${big("Số quả ước lượng", `${fs.estimate_low ?? "—"}–${fs.estimate_high ?? "—"}`, "", `${fs.visible ?? "—"} thấy được · ${conf} tin cậy cao`)}
+      ${big("Số quả ước lượng", loN === hiN ? `${hiN}` : `${loN}–${hiN}`, "", PUB ? "khoảng, máy đếm" : `${fs.visible ?? "—"} máy đếm · ${conf} tin cậy cao`)}
       ${big("Đường kính quả", num((fs.median_diameter_m || 0) * 100, 0), "cm", "trung vị")}</div>
       ${pr("Màu vỏ (chỉ báo)", hue == null ? "—" : colorWord({ hue_deg: hue }), "", hue == null ? "" : `góc màu ${num(hue, 0)}° · camera chưa hiệu chuẩn`)}
       <table class="tbl" style="margin-top:6px"><tr><th>#</th><th>⌀ cm</th><th>cao m</th><th>view</th><th>tin cậy</th></tr>
       ${fr.map((f) => `<tr class="clk" data-fruit="${f.idx}"><td>${f.idx}</td><td>${num(f.diameter_m * 100, 0)}</td><td>${num(f.height_above_ground_m, 2)}</td><td>${f.n_views}</td><td><span class="badge ${esc(f.confidence)}">${esc(f.confidence)}</span></td></tr>`).join("")}</table>
-      <div class="note">${esc(fs.note || "")}</div>`, `${fr.length} quả`);
+      <div class="note">${esc(fsNote)}</div>`, PUB ? "" : `${fr.length} quả`);
 }
 function propsObject(tw) {
   if (S.olSel?.type === "layer") {
