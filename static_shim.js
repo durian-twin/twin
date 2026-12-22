@@ -23,6 +23,7 @@
     if (path.startsWith("/file/")) {
       await gzReady;
       const rel = path.slice(6);
+      if (/\.blend$/i.test(rel)) return new Response(null, { status: 404 });   // trang tĩnh không có tệp .blend: trả 404 tại chỗ, khỏi gọi mạng
       const get = !o || !o.method || o.method === "GET";
       if (get && GZ.has(decodeURIComponent(rel))) {
         const r = await orig(BASE + "file/" + rel + ".gz", o);
@@ -43,7 +44,7 @@
     const note = document.createElement("div");
     note.id = "pubNote";
     note.innerHTML = "<b>Bản xem mẫu (trang tĩnh).</b> Cây thật và cây giả lập dựng sẵn từ video, chỉ để xem. Số quả là số máy đếm, không phải đếm tay (trừ ghi chú). " +
-      "Không nhận video mới. <a href=\"../durian-demo-site/\">Trang demo</a>";
+      "Không nhận video mới. <a href=\"../\">Trang demo</a>";
     document.body.appendChild(note);
   });
 })();

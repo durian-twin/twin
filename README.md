@@ -4,7 +4,7 @@ Giao diện Durian Twin (Three.js) chạy trên GitHub Pages, hiển thị 9 câ
 
 - **Chỉ để xem.** Không nhận video: dựng cây từ video cần GPU (SAM 3 + Pi4), host tĩnh không chạy được.
 - Số quả là số máy đếm, không phải đếm tay (trừ ghi chú trong tên cây).
-- Mở: https://mymirajane.github.io/durian-twin-site/ (nhấp quả để bay tới; chọn bản dựng "3D Gaussian Splatting").
+- Mở: https://durian-twin.github.io/twin/ (nhấp quả để bay tới; chọn bản dựng "3D Gaussian Splatting").
 
 ## Cấu trúc
 | Đường dẫn | Nội dung |
