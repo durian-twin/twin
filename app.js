@@ -696,11 +696,8 @@ function buildFruits() {
     if (S.helpers.markers || st) { const sp = markerSprite(String(f.idx), confColor(f.confidence), st); sp.position.y = (f.diameter_m || 0.15) * 0.7; g.add(sp); }
     const dm = fruitDims(f); const hit = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.09, dm.l * 1.2), 12, 8), new THREE.MeshBasicMaterial({ visible: false }));
     hit.userData.fruit = f; g.add(hit);
-    if (st) {   // quả đang chọn: vỏ hình quả mờ cho thấy chỗ và cỡ quả, cộng đường nối xuống đất khi là quả chính
-      const shell = new THREE.Mesh(fruitGeo(f), new THREE.MeshBasicMaterial({ color: 0xff9f3a, transparent: true, opacity: st === 2 ? 0.2 : 0.14, depthTest: false }));
-      shell.renderOrder = 13; g.add(shell);
-      if (st === 2) g.add(line([new THREE.Vector3(0, -dm.l, 0), new THREE.Vector3(0, -f.center[1], 0)], 0xff9f3a, true));
-    }
+    // quả đang chọn: chỉ nhãn số + đường nối xuống đất, KHÔNG phủ lưới hình quả lên trên để thấy đúng hình dựng gốc (người dùng 23/12)
+    if (st === 2) g.add(line([new THREE.Vector3(0, -dm.l, 0), new THREE.Vector3(0, -f.center[1], 0)], 0xff9f3a, true));
     G.fruits.add(g);
   }
   redraw();
@@ -823,10 +820,14 @@ function clearSelection() {
 }
 function focusFruit(idx, view) {
   const f = S.twin.fruits.find((x) => x.idx === idx); const v = view?.type === "persp" || view?.type === "mask" ? view : mainView(); if (!f || !v) return;
-  const tgt = new THREE.Vector3(...f.center); const dir = v.camera.position.clone().sub(v.controls.target).normalize();
+  const tgt = new THREE.Vector3(...f.center); let dir = v.camera.position.clone().sub(v.controls.target).normalize();
+  // bay theo hướng của camera THẬT đã chụp ảnh cận quả này: camera đó thấy quả không bị che, nên lá phía trước không chắn tầm nhìn
+  const fr = S.frames?.frames?.[frameIndex(f.crops?.[0]?.frame)];
+  let lim = Infinity;
+  if (fr?.pos) { const d = new THREE.Vector3(...fr.pos).sub(tgt); lim = d.length(); if (lim > 0.05) dir = d.normalize(); }
   // quả choán cỡ 1/4 cạnh nhỏ của khung (khung dọc hẹp thì lùi xa hơn khung ngang); gần hơn thì splat nhoè
   const r = v.body.getBoundingClientRect(), tv = Math.tan(THREE.MathUtils.degToRad(v.camera.fov) / 2), th = Math.min(tv, tv * r.width / Math.max(1, r.height));
-  const dm = fruitDims(f); const dist = Math.min(4, Math.max(0.8, (Math.max(dm.l, dm.w) * 2 * 4) / (2 * th)));
+  const dm = fruitDims(f); const dist = Math.min(4, Math.max(0.6, 0.85 * lim), Math.max(0.8, (Math.max(dm.l, dm.w) * 2 * 4) / (2 * th)));   // không lùi quá camera thật
   flyTo(v, tgt, tgt.clone().add(dir.multiplyScalar(dist)));
 }
 function setTool(t) {

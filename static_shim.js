@@ -8,7 +8,10 @@
   const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json" } });
   window.fetch = async (u, o) => {
     const url0 = typeof u === "string" ? u : (u && u.url) || "";
-    const url = url0.startsWith("file/") ? "/" + url0 : url0;          // app.js (bản tĩnh) tạo đường dẫn tương đối "file/..." để <img> cũng chạy
+    let url = url0.startsWith("file/") ? "/" + url0 : url0;            // app.js (bản tĩnh) tạo đường dẫn tương đối "file/..." để <img> cũng chạy
+    if (/^https?:/i.test(url)) {   // GLTFLoader/PLYLoader đổi "file/..." thành đường dẫn tuyệt đối: đưa về "/file/..." để còn giải nén .gz
+      try { const U = new URL(url); if (U.origin === location.origin && U.pathname.startsWith(BASE + "file/")) url = "/" + U.pathname.slice(BASE.length) + U.search; } catch (e) {}
+    }
     if (!url.startsWith("/") || url.startsWith("//")) return orig(u, o);
     const path = url.split("?")[0];
     let m;
