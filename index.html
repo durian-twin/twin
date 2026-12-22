@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Durian Twin</title>
+<link rel="stylesheet" href="style.css">
+<script src="static_shim.js"></script>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }</script>
+</head>
+<body>
+<div class="app" id="app">
+  <!-- ======================= thanh trên ======================= -->
+  <header class="topbar">
+    <div class="brand"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 1l6 3.5v7L8 15l-6-3.5v-7z" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="2.2" fill="currentColor"/></svg><b>DURIAN</b><span>TWIN</span></div>
+    <div class="tb-group"><label>Cây</label><select id="treeSel"></select></div>
+    <div class="tb-group"><label>Bản dựng</label><select id="variantSel"></select><span class="chip" id="variantChip"></span></div>
+    <div class="spacer"></div>
+    <a class="tb-btn" id="branchBtn" href="branches.html" title="Đếm cành mọc ra từ thân" style="text-decoration:none;color:inherit">⑂ Đếm cành</a>
+    <button class="tb-btn" id="helpBtn" title="Phím tắt (?)">⌨ Phím tắt</button>
+    <button class="tb-btn" id="blendBtn" title="Tải file Blender của cây này" hidden>⬇ .blend</button>
+    <button class="tb-btn primary" id="uploadBtn">＋ Tải video cây</button>
+  </header>
+
+  <!-- ======================= khu làm việc ======================= -->
+  <div class="work" id="work">
+    <!-- cột công cụ -->
+    <nav class="toolshelf" id="toolshelf">
+      <button data-tool="select" class="on" title="Chọn (Q) — click quả; Ctrl+click chọn thêm"><svg viewBox="0 0 20 20"><path d="M5 3l10 6-4.5 1.2L13 16l-2 1-2.6-5.6L5 14z"/></svg></button>
+      <button data-tool="box" title="Khoanh chọn (B) — kéo một hình chữ nhật"><svg viewBox="0 0 20 20"><rect x="3.5" y="4.5" width="13" height="11" stroke-dasharray="2 2"/></svg></button>
+      <button data-tool="measure" title="Đo khoảng cách (M) — click hai điểm trên bề mặt"><svg viewBox="0 0 20 20"><path d="M3 15L15 3M5 13l1.5 1.5M8 10l1.5 1.5M11 7l1.5 1.5"/></svg></button>
+      <div class="sep"></div>
+      <button data-act="fit" title="Vừa khung (F)"><svg viewBox="0 0 20 20"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg></button>
+      <button data-act="focus" title="Tới quả đang chọn (.)"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="3"/><path d="M10 2v4M10 14v4M2 10h4M14 10h4"/></svg></button>
+      <button data-act="camview" title="Nhìn từ camera quay (0)"><svg viewBox="0 0 20 20"><rect x="2.5" y="6" width="11" height="8" rx="1"/><path d="M13.5 9l4-2.5v7l-4-2.5"/></svg></button>
+    </nav>
+
+    <!-- dock trái: outliner -->
+    <aside class="dock left" id="dockL">
+      <div class="dock-h"><span>Outliner</span><input id="olFilter" placeholder="lọc…"><button class="ib" data-collapse="dockL" title="Thu gọn">◂</button></div>
+      <div class="dock-b" id="outliner"></div>
+    </aside>
+    <div class="split v" data-split="L"></div>
+
+    <!-- giữa: viewport + dock dưới -->
+    <section class="center" id="center">
+      <div class="vp-toolbar">
+        <div class="seg" id="layoutSeg" title="Bố cục khung nhìn (L)">
+          <button data-layout="1" class="on" title="1 khung"><svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11"/></svg></button>
+          <button data-layout="2" title="2 khung: phối cảnh + camera quay"><svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11"/><path d="M8 2.5v11"/></svg></button>
+          <button data-layout="3" title="Kết quả cuối (3 khung): ảnh quay · dựng lại từ ảnh · mặt nạ thân/cành + quả, bỏ lá và đất"><svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11"/><path d="M6 2.5v11M10.5 2.5v11"/></svg></button>
+          <button data-layout="4" title="4 khung: phối cảnh, trên, trước, camera quay"><svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11"/><path d="M8 2.5v11M1.5 8h13"/></svg></button>
+        </div>
+        <span class="tsep"></span>
+        <span class="tlabel">Tô màu</span>
+        <div class="seg" id="shadeSeg">
+          <button data-shade="real" class="on" title="Màu thật từ ảnh">Thật</button>
+          <button data-shade="layer" title="Tô theo lớp (lá/thân/quả/đất)">Lớp</button>
+          <button data-shade="height" title="Tô theo độ cao">Độ cao</button>
+          <button data-shade="solid" title="Khối xám, thấy rõ hình học">Khối</button>
+          <button data-shade="result" title="Mặt nạ: tô phẳng từng lớp (tắt Lá và Mặt đất trong Outliner để chỉ còn thân/cành + quả)">Mặt nạ</button>
+        </div>
+        <span class="tsep"></span>
+        <label class="tl-range" title="Cỡ điểm (đám điểm / splat)">Cỡ điểm <input type="range" id="psize" min="2" max="30" value="9"></label>
+        <label class="tl-chk"><input type="checkbox" id="onlyConf"> chỉ quả tin cậy</label>
+        <div class="spacer"></div>
+        <span class="dim mono" id="vpInfo"></span>
+      </div>
+      <div class="viewports" id="viewports">
+        <canvas id="gl"></canvas>
+        <div class="vps" id="vps"></div>
+        <div class="loading" id="loading"><div class="spin"></div><span id="loadingText">Đang tải…</span></div>
+        <div class="empty" id="empty" hidden><h2>Chưa có cây nào</h2><p>Tải một video quay quanh cây sầu riêng để dựng twin.</p></div>
+        <div class="tip" id="tip"></div>
+        <div class="boxsel" id="boxsel" hidden></div>
+      </div>
+      <div class="split h" data-split="B"></div>
+      <div class="dock bottom" id="dockB">
+        <div class="dock-h tabs" id="bTabs">
+          <button data-btab="timeline" class="on">Dòng thời gian</button>
+          <button data-btab="jobs">Hàng đợi xử lý <span class="dot" id="jobsDot"></span></button>
+          <button data-btab="log">Nhật ký</button>
+          <div class="spacer"></div>
+          <button class="ib" data-collapse="dockB" title="Thu gọn">▾</button>
+        </div>
+        <div class="dock-b" id="bBody">
+          <div class="bpane" data-bpane="timeline">
+            <div class="tl-head">
+              <button class="ib" id="tlPrev" title="Khung trước (←)">⏮</button>
+              <button class="ib" id="tlPlay" title="Phát / dừng (Space)">▶</button>
+              <button class="ib" id="tlNext" title="Khung sau (→)">⏭</button>
+              <span class="mono" id="tlInfo">—</span>
+              <span class="tsep"></span>
+              <label class="tl-range" title="Trộn ảnh gốc lên khung Camera quay">3D <input type="range" id="mix" min="0" max="100" value="0"> Ảnh</label>
+              <button class="tb-btn sm" id="tlCam" title="Mở khung Camera quay ở khung này">Xem từ camera này</button>
+              <div class="spacer"></div>
+              <span class="legend"><i class="m-sel"></i>khung có ảnh cận của quả đang chọn <i class="m-all"></i>quả khác</span>
+            </div>
+            <div class="tl-ruler" id="tlRuler"></div>
+            <div class="tl-strip" id="tlStrip"></div>
+          </div>
+          <div class="bpane" data-bpane="jobs" hidden><div class="jobs" id="jobsList"></div></div>
+          <div class="bpane" data-bpane="log" hidden><pre class="log" id="logBox"></pre></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="split v" data-split="R"></div>
+    <!-- dock phải: thuộc tính -->
+    <aside class="dock right" id="dockR">
+      <div class="props">
+        <nav class="ptabs" id="pTabs">
+          <button data-ptab="tree" class="on" title="Cây"><svg viewBox="0 0 20 20"><path d="M10 18v-6M10 12c-4 0-6-2.5-6-5.5S7 2 10 2s6 1.5 6 4.5S14 12 10 12z"/></svg></button>
+          <button data-ptab="object" title="Đối tượng đang chọn"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="6"/><path d="M10 4v12M4 10h12" opacity=".5"/></svg></button>
+          <button data-ptab="variant" title="Bản dựng"><svg viewBox="0 0 20 20"><path d="M10 2l7 4v8l-7 4-7-4V6z"/><path d="M3 6l7 4 7-4M10 10v8" opacity=".6"/></svg></button>
+          <button data-ptab="env" title="Môi trường: nắng, gió, thời tiết"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.5"/><path d="M10 1.5v2.5M10 16v2.5M1.5 10H4M16 10h2.5M4 4l1.8 1.8M14.2 14.2L16 16M4 16l1.8-1.8M14.2 5.8L16 4"/></svg></button>
+          <button data-ptab="measure" title="Phép đo"><svg viewBox="0 0 20 20"><path d="M3 15L15 3M5 13l1.5 1.5M8 10l1.5 1.5M11 7l1.5 1.5"/></svg></button>
+          <button data-ptab="capture" title="Dữ liệu quay"><svg viewBox="0 0 20 20"><rect x="2.5" y="5.5" width="15" height="10" rx="1.5"/><circle cx="10" cy="10.5" r="3"/><path d="M7 5.5l1-2h4l1 2"/></svg></button>
+        </nav>
+        <div class="pbody">
+          <div class="dock-h"><span id="pTitle">Cây</span><button class="ib" data-collapse="dockR" title="Thu gọn">▸</button></div>
+          <div class="dock-b" id="pBody"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ======================= thanh trạng thái ======================= -->
+  <footer class="status" id="status">
+    <span id="stHint">Chọn: click quả · B khoanh · M đo · F vừa khung · ? phím tắt</span>
+    <span class="spacer"></span>
+    <span class="mono" id="stCursor">—</span>
+    <span class="ssep"></span><span class="mono" id="stGeo">—</span>
+    <span class="ssep"></span><span class="mono" id="stFps">— fps</span>
+    <span class="ssep"></span><span class="mono" id="stSys">—</span>
+  </footer>
+</div>
+
+<!-- tải video -->
+<div class="modal" id="uploadModal" hidden>
+  <div class="sheet">
+    <div class="sheet-h"><h3>Tải video cây</h3><button class="ib" data-close>✕</button></div>
+    <label class="drop" id="drop"><input type="file" id="file" accept="video/*,.mov,.mp4,.m4v,.mkv,.avi" hidden>
+      <div class="drop-i">⬆</div><b>Kéo thả video vào đây</b><span>hoặc bấm để chọn (.mov .mp4 · tối đa 4 GB)</span><em id="fileName"></em></label>
+    <label class="field">Tên cây<input id="treeName" placeholder="vd. Cây 21 — lô B"></label>
+    <div class="hint">Gợi ý quay: đi chậm vòng quanh cây (càng gần 360° càng tốt), giữ máy dọc, quay cả ngọn, khóa phơi sáng nếu được. Xử lý chạy trên máy này (GPU), khoảng 10–20 phút cho video 40 giây; sẽ chờ nếu vòng nghiên cứu đang dùng GPU.</div>
+    <div class="bar"><div id="upBar"></div></div>
+    <div class="sheet-f"><span id="upMsg" class="dim"></span><button class="tb-btn primary" id="upGo" disabled>Bắt đầu dựng</button></div>
+  </div>
+</div>
+
+<!-- phím tắt -->
+<div class="modal" id="helpModal" hidden>
+  <div class="sheet wide">
+    <div class="sheet-h"><h3>Phím tắt</h3><button class="ib" data-close>✕</button></div>
+    <div class="keys">
+      <div><kbd>Q</kbd> Chọn</div><div><kbd>B</kbd> Khoanh chọn</div><div><kbd>M</kbd> Đo khoảng cách</div><div><kbd>Esc</kbd> Bỏ chọn / huỷ</div>
+      <div><kbd>F</kbd> Vừa khung</div><div><kbd>.</kbd> Tới quả đang chọn</div><div><kbd>1</kbd> Nhìn trước</div><div><kbd>3</kbd> Nhìn phải</div>
+      <div><kbd>7</kbd> Nhìn từ trên</div><div><kbd>0</kbd> Nhìn từ camera quay</div><div><kbd>L</kbd> Đổi bố cục 1/2/4</div><div><kbd>Ctrl</kbd>+<kbd>Space</kbd> Phóng to khung đang trỏ</div>
+      <div><kbd>H</kbd> Ẩn mục đang chọn</div><div><kbd>Alt</kbd>+<kbd>H</kbd> Hiện lại tất cả</div><div><kbd>G</kbd> Bật/tắt lưới</div><div><kbd>Z</kbd> Đổi chế độ tô màu</div>
+      <div><kbd>←</kbd><kbd>→</kbd> Khung trước/sau</div><div><kbd>Space</kbd> Phát dòng thời gian</div><div><kbd>Ctrl</kbd>+click Chọn thêm</div><div><kbd>?</kbd> Bảng này</div>
+    </div>
+    <div class="hint">Chuột: trái xoay · phải / Shift+trái dời · cuộn thu phóng. Khung Trên/Trước chỉ dời và thu phóng.</div>
+  </div>
+</div>
+
+<div class="lb" id="lb" hidden><button class="ib x" id="lbx">✕</button><button class="nav prev" id="lbp">‹</button><img id="lbi" alt=""><button class="nav next" id="lbn">›</button><div class="lbcap" id="lbc"></div></div>
+<div class="dropall" id="dropall" hidden><div>Thả video để dựng twin mới</div></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
